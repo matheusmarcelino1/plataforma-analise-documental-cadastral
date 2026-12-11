@@ -1,0 +1,11 @@
+# OCR - Plataforma de Analise Documental Cadastral
+# Ambiente validado: Python 3.13.17
+
+# API HTTP
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+
+# Reconhecimento de texto
+paddleocr==3.7.0
+paddlepaddle==3.2.0
