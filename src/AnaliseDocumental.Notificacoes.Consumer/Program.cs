@@ -1,4 +1,4 @@
-﻿using AnaliseDocumental.Notificacoes.Consumer.Processamento;
+using AnaliseDocumental.Notificacoes.Consumer.Processamento;
 using Amazon.Runtime;
 using Amazon.SQS;
 using Amazon.SimpleEmailV2;
@@ -41,21 +41,22 @@ var region =
     builder.Configuration["Sqs:Region"]
     ?? throw new InvalidOperationException("Regiao SQS nao configurada.");
 
-// Protecoes para esta etapa de desenvolvimento.
-if (databaseName != "analise_documental_consumo_teste")
+if (!PoliticaExecucaoConsumer.Permite(
+    builder.Environment.IsDevelopment(),
+    databaseName,
+    sqsServiceUrl,
+    queueUrl,
+    builder.Configuration.GetValue<bool>(
+        "Notificacoes:Consumer:PermitirIntegracaoLocal"),
+    builder.Configuration["Notificacoes:Email:Provedor"],
+    builder.Configuration.GetValue<bool>(
+        "Notificacoes:Email:PermitirEnvioReal")))
 {
     throw new InvalidOperationException(
-        "O Consumer de testes deve utilizar o banco isolado.");
+        "Configuracao do Consumer nao autorizada para este ambiente.");
 }
 
-if (sqsServiceUrl != "http://127.0.0.1:9324" ||
-    !queueUrl.EndsWith(
-        "/analise-documental-notificacoes-consumo-teste",
-        StringComparison.Ordinal))
-{
-    throw new InvalidOperationException(
-        "O Consumer deve utilizar somente o ElasticMQ e a fila de testes.");
-}
+
 
 builder.Services.AddSingleton<IMongoClient>(
     _ => new MongoClient(mongoConnectionString));
