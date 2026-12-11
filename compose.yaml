@@ -1,4 +1,14 @@
 services:
+  sqs:
+    image: softwaremill/elasticmq-native:latest
+    container_name: analise-documental-sqs
+    restart: unless-stopped
+    ports:
+      - "9324:9324"
+    volumes:
+      - ./infra/elasticmq.conf:/opt/elasticmq.conf:ro
+      - elasticmq_data:/data
+
   mongodb:
     image: mongo:8.0
     container_name: analise-documental-mongodb
@@ -57,5 +67,6 @@ services:
       - kafka
 
 volumes:
+  elasticmq_data: {}
   mongodb_data:
   minio_data:
