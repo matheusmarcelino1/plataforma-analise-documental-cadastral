@@ -1,0 +1,20 @@
+﻿{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PermitirEnvioSesIdentidadeEspecifica",
+      "Effect": "Allow",
+      "Action": [
+        "ses:SendEmail"
+      ],
+      "Resource": [
+        "arn:aws:ses:REGIAO:ID_CONTA_AWS:identity/DOMINIO_VERIFICADO"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "ses:FromAddress": "REMETENTE_VERIFICADO"
+        }
+      }
+    }
+  ]
+}

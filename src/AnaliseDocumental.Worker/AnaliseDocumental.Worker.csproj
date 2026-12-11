@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-AnaliseDocumental.Worker-4b28892e-ded4-47ea-8f09-a4916dfd57b6</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnaliseDocumental.Application\AnaliseDocumental.Application.csproj" />
+    <ProjectReference Include="..\AnaliseDocumental.Infrastructure\AnaliseDocumental.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

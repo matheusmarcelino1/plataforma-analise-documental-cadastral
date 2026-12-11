@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\AnaliseDocumental.Application\AnaliseDocumental.Application.csproj" />
+    <ProjectReference Include="..\AnaliseDocumental.Domain\AnaliseDocumental.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageReference Include="AWSSDK.SimpleEmail" Version="4.1.0.3" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.1.0.3" />
+    <PackageReference Include="AWSSDK.Textract" Version="4.1.0.2" />
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+    <PackageReference Include="MongoDB.Driver" Version="3.14.0" />
+    <PackageReference Include="System.Formats.Cbor" Version="11.0.1" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

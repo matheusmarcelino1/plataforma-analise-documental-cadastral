@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnaliseDocumental.Api/AnaliseDocumental.Api.csproj" />
+    <Project Path="src/AnaliseDocumental.Application/AnaliseDocumental.Application.csproj" />
+    <Project Path="src/AnaliseDocumental.Domain/AnaliseDocumental.Domain.csproj" />
+    <Project Path="src/AnaliseDocumental.Infrastructure/AnaliseDocumental.Infrastructure.csproj" />
+    <Project Path="src/AnaliseDocumental.Notificacoes.Consumer/AnaliseDocumental.Notificacoes.Consumer.csproj" />
+    <Project Path="src/AnaliseDocumental.Notificacoes.Worker/AnaliseDocumental.Notificacoes.Worker.csproj" />
+    <Project Path="src/AnaliseDocumental.Worker/AnaliseDocumental.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnaliseDocumental.Application.Tests/AnaliseDocumental.Application.Tests.csproj" />
+    <Project Path="tests/AnaliseDocumental.Domain.Tests/AnaliseDocumental.Domain.Tests.csproj" />
+    <Project Path="tests/AnaliseDocumental.Infrastructure.Tests/AnaliseDocumental.Infrastructure.Tests.csproj" />
+    <Project Path="tests/AnaliseDocumental.Notificacoes.Consumer.Tests/AnaliseDocumental.Notificacoes.Consumer.Tests.csproj" />
+  </Folder>
+</Solution>

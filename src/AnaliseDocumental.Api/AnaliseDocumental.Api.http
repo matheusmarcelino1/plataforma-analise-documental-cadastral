@@ -1,0 +1,23 @@
+@AnaliseDocumental_Api_HostAddress = http://localhost:5195
+
+POST {{AnaliseDocumental_Api_HostAddress}}/api/analises-documentais
+Content-Type: multipart/form-data; boundary=MinhaBoundary
+
+--MinhaBoundary
+Content-Disposition: form-data; name="NomeCompleto"
+
+Kaio Cesar
+--MinhaBoundary
+Content-Disposition: form-data; name="Cpf"
+
+52998224725
+--MinhaBoundary
+Content-Disposition: form-data; name="Email"
+
+kaio.cesar@email.com
+--MinhaBoundary
+Content-Disposition: form-data; name="Arquivo"; filename="documento.pdf"
+Content-Type: application/pdf
+
+< ./documento.pdf
+--MinhaBoundary--
