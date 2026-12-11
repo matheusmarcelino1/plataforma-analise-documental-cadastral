@@ -230,6 +230,7 @@ O envio real pelo Amazon SES permanece desabilitado por padrão.
 - `docs/arquitetura-tecnica.md` — arquitetura da plataforma.
 - `docs/operacao/investigacao-dlq.md` — investigação de falhas e DLQ.
 - `docs/operacao/validacao-e2e-local.md` — evidência do teste integrado.
+- `docs/operacao/validacao-clone-limpo.md` — validação do clone, build, testes e limitações.
 - `docs/aws/iam-ses-envio.template.json` — modelo de política IAM.
 - `services/ocr/README.md` — instalação, execução e validação do OCR.
 - `services/ocr/requirements.txt` — dependências principais do OCR.
