@@ -12,10 +12,40 @@ services:
   mongodb:
     image: mongo:8.0
     container_name: analise-documental-mongodb
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "var h=db.adminCommand({hello:1}); quit(h.setName === 'rs0' && h.isWritablePrimary === true ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  mongodb-init:
+    image: mongo:8.0
+    restart: "no"
+    depends_on:
+      mongodb:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        tentativas=0
+        until mongosh "mongodb://mongodb:27017/?directConnection=true" --quiet --eval "db.adminCommand({ping:1}).ok" >/dev/null 2>&1; do
+          tentativas=$$((tentativas + 1))
+          if [ "$$tentativas" -ge 60 ]; then
+            echo "MongoDB nao respondeu ao ping."
+            exit 1
+          fi
+          sleep 1
+        done
+        exec mongosh "mongodb://mongodb:27017/?directConnection=true" --quiet --file /opt/mongodb-init.js
+    volumes:
+      - ./infra/mongodb-init.js:/opt/mongodb-init.js:ro
 
   minio:
     image: minio/minio:latest
