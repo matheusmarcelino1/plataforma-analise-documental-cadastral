@@ -42,6 +42,35 @@ public sealed class NotificacaoConsumerReservaTests
         Assert.Equal(0, store.Registros);
     }
 
+    [Fact]
+    public async Task ConciliacaoEncerradaIndeterminada_NaoDeveReenviar()
+    {
+        var controle = new ControleFalso
+        {
+            Situacao = SituacaoReservaEnvio.EncerradaIndeterminada
+        };
+
+        var store = new StoreFalso();
+        var sender = new EmailSenderFalso();
+
+        var processor = new NotificacaoConsumerProcessor(
+            store, sender, controle);
+
+        var resultado = await processor.ProcessarAsync(
+            CriarMensagem(),
+            CancellationToken.None);
+
+        Assert.Equal(
+            ResultadoProcessamentoNotificacao.EncerradaIndeterminada,
+            resultado);
+
+        Assert.Equal(0, sender.Envios);
+        Assert.Equal(0, controle.Inicios);
+        Assert.Equal(0, controle.Confirmacoes);
+        Assert.Equal(0, controle.Liberacoes);
+        Assert.Equal(0, store.Registros);
+    }
+
     [Theory]
     [InlineData(SituacaoReservaEnvio.EmProcessamento)]
     [InlineData(SituacaoReservaEnvio.RequerConciliacao)]

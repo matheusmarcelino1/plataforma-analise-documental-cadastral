@@ -7,7 +7,8 @@ namespace AnaliseDocumental.Notificacoes.Consumer.Processamento;
 public enum ResultadoProcessamentoNotificacao
 {
     Processado,
-    JaProcessado
+    JaProcessado,
+    EncerradaIndeterminada
 }
 
 public interface INotificacaoConsumerStore
@@ -78,6 +79,16 @@ public sealed class NotificacaoConsumerProcessor
         if (reserva.Situacao == SituacaoReservaEnvio.JaConcluida)
         {
             return ResultadoProcessamentoNotificacao.JaProcessado;
+        }
+
+        if (reserva.Situacao ==
+            SituacaoReservaEnvio.EncerradaIndeterminada)
+        {
+            _logger.LogWarning(
+                "Conciliacao encerrada sem comprovacao de envio. Nenhum novo email sera enviado.");
+
+            return ResultadoProcessamentoNotificacao
+                .EncerradaIndeterminada;
         }
 
         if (reserva.Situacao == SituacaoReservaEnvio.EmProcessamento)

@@ -121,6 +121,32 @@ public sealed class ControleEnvioNotificacaoMongoStore
 
         if (estado == EnvioIniciado)
         {
+            // Encerramento administrativo persistido.
+            // Nao significa que o email foi entregue.
+            if (existente.TryGetValue(
+                    "Conciliacao",
+                    out var valorConciliacao) &&
+                valorConciliacao.IsBsonDocument)
+            {
+                var conciliacao =
+                    valorConciliacao.AsBsonDocument;
+
+                if (conciliacao.GetValue(
+                        "Situacao", "").AsString == "Encerrada" &&
+                    conciliacao.TryGetValue(
+                        "Encerramento",
+                        out var valorEncerramento) &&
+                    valorEncerramento.IsBsonDocument &&
+                    valorEncerramento.AsBsonDocument
+                        .GetValue("Resultado", "").AsString ==
+                            "ResultadoIndeterminado")
+                {
+                    return new ResultadoReservaEnvio(
+                        SituacaoReservaEnvio.EncerradaIndeterminada,
+                        null);
+                }
+            }
+
             var expiracao = existente["ReservaExpiraEmUtc"]
                 .AsBsonDateTime.ToUniversalTime();
 

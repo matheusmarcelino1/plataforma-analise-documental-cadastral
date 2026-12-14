@@ -154,17 +154,33 @@ public sealed class Worker : BackgroundService
             mensagem.Body,
             cancellationToken);
 
-        if (resultado == ResultadoProcessamentoNotificacao.JaProcessado)
+        if (resultado ==
+            ResultadoProcessamentoNotificacao.EncerradaIndeterminada)
+        {
+            // Encerramento administrativo persistido.
+            // Nao representa comprovacao de entrega de email.
+            _logger.LogWarning(
+                "Mensagem SQS {MessageId}: conciliacao encerrada como indeterminada. Envio nao comprovado. Reconhecimento operacional da mensagem.",
+                mensagem.MessageId);
+        }
+        else if (resultado ==
+            ResultadoProcessamentoNotificacao.JaProcessado)
         {
             _logger.LogInformation(
                 "Mensagem SQS {MessageId}: evento ja processado.",
                 mensagem.MessageId);
         }
-        else
+        else if (resultado ==
+            ResultadoProcessamentoNotificacao.Processado)
         {
             _logger.LogInformation(
                 "Mensagem SQS {MessageId}: processamento da notificacao concluido.",
                 mensagem.MessageId);
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                $"Resultado de processamento desconhecido: {resultado}.");
         }
 
         // Confirmar somente apos o processamento bem-sucedido.

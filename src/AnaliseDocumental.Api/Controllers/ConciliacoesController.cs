@@ -37,6 +37,57 @@ public sealed class ConciliacoesController : ControllerBase
         _encerramento = encerramento;
     }
 
+    [HttpGet("encerradas-indeterminadas/{eventoId:guid}")]
+    [ProducesResponseType(
+        typeof(ConciliacaoEncerradaIndeterminadaDto),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ConciliacaoEncerradaIndeterminadaDto>>
+        ObterEncerradaIndeterminada(
+            Guid eventoId,
+            CancellationToken cancellationToken)
+    {
+        if (eventoId == Guid.Empty)
+        {
+            return BadRequest(new
+            {
+                erro = "EventoId obrigatorio."
+            });
+        }
+
+        var registro = await _consulta
+            .ObterEncerradaIndeterminadaAsync(
+                eventoId,
+                cancellationToken);
+
+        if (registro is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(registro);
+    }
+
+    [HttpGet("encerradas-indeterminadas")]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<ConciliacaoEncerradaIndeterminadaDto>),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<
+        IReadOnlyList<ConciliacaoEncerradaIndeterminadaDto>>>
+        ListarEncerradasIndeterminadas(
+            CancellationToken cancellationToken)
+    {
+        var registros = await _consulta
+            .ListarEncerradasIndeterminadasAsync(cancellationToken);
+
+        return Ok(registros);
+    }
+
     [HttpGet("pendentes")]
     [ProducesResponseType(
         typeof(IReadOnlyList<ConciliacaoPendenteDto>),

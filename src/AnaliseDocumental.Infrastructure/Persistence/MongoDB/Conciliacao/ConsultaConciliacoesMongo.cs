@@ -62,6 +62,89 @@ public sealed class ConsultaConciliacoesMongo : IConsultaConciliacoes
             .ToList();
     }
 
+    public async Task<IReadOnlyList<ConciliacaoEncerradaIndeterminadaDto>>
+        ListarEncerradasIndeterminadasAsync(
+            CancellationToken cancellationToken)
+    {
+        var filtros = Builders<BsonDocument>.Filter;
+
+        var filtro = filtros.And(
+            filtros.Eq("Estado", "EnvioIniciado"),
+            filtros.Eq("Conciliacao.Situacao", "Encerrada"),
+            filtros.Eq(
+                "Conciliacao.Encerramento.Resultado",
+                "ResultadoIndeterminado"));
+
+        var documentos = await _colecao
+            .Find(filtro)
+            .Sort(
+                Builders<BsonDocument>.Sort.Descending(
+                    "Conciliacao.Encerramento.DataUtc"))
+            .Limit(100)
+            .ToListAsync(cancellationToken);
+
+        return documentos.Select(documento =>
+        {
+            var encerramento = documento["Conciliacao"]
+                .AsBsonDocument["Encerramento"].AsBsonDocument;
+
+            return new ConciliacaoEncerradaIndeterminadaDto(
+                Guid.Parse(documento["_id"].AsString),
+                Guid.Parse(documento["AnaliseId"].AsString),
+                Guid.Parse(encerramento["DecisaoId"].AsString),
+                Guid.Parse(encerramento["RegistroEvidenciaId"].AsString),
+                encerramento["Resultado"].AsString,
+                encerramento["Responsavel"].AsString,
+                encerramento["Justificativa"].AsString,
+                encerramento["DataUtc"]
+                    .AsBsonDateTime.ToUniversalTime());
+        }).ToList();
+    }
+
+    public async Task<ConciliacaoEncerradaIndeterminadaDto?>
+        ObterEncerradaIndeterminadaAsync(
+            Guid eventoId,
+            CancellationToken cancellationToken)
+    {
+        if (eventoId == Guid.Empty)
+        {
+            return null;
+        }
+
+        var filtros = Builders<BsonDocument>.Filter;
+
+        var filtro = filtros.And(
+            filtros.Eq("_id", eventoId.ToString("D")),
+            filtros.Eq("Estado", "EnvioIniciado"),
+            filtros.Eq("Conciliacao.Situacao", "Encerrada"),
+            filtros.Eq(
+                "Conciliacao.Encerramento.Resultado",
+                "ResultadoIndeterminado"));
+
+        var documento = await _colecao
+            .Find(filtro)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (documento is null)
+        {
+            return null;
+        }
+
+        var encerramento = documento["Conciliacao"]
+            .AsBsonDocument["Encerramento"].AsBsonDocument;
+
+        return new ConciliacaoEncerradaIndeterminadaDto(
+            Guid.Parse(documento["_id"].AsString),
+            Guid.Parse(documento["AnaliseId"].AsString),
+            Guid.Parse(encerramento["DecisaoId"].AsString),
+            Guid.Parse(encerramento["RegistroEvidenciaId"].AsString),
+            encerramento["Resultado"].AsString,
+            encerramento["Responsavel"].AsString,
+            encerramento["Justificativa"].AsString,
+            encerramento["DataUtc"]
+                .AsBsonDateTime.ToUniversalTime());
+    }
+
     private static ConciliacaoPendenteDto Converter(
         BsonDocument documento)
     {

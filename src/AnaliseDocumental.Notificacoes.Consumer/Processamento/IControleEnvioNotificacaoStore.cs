@@ -5,7 +5,8 @@ public enum SituacaoReservaEnvio
     Reservada = 1,
     JaConcluida = 2,
     EmProcessamento = 3,
-    RequerConciliacao = 4
+    RequerConciliacao = 4,
+    EncerradaIndeterminada = 5
 }
 
 public sealed record ResultadoReservaEnvio(
