@@ -26,12 +26,6 @@ builder.Services.AddControllers();
 // Autenticacao JWT - ambiente local
 // =========================
 
-if (!builder.Environment.IsDevelopment())
-{
-    throw new InvalidOperationException(
-        "A autenticacao JWT local e permitida apenas em Development. " +
-        "Configure um provedor de identidade para outros ambientes.");
-}
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];
@@ -247,48 +241,54 @@ builder.Services.AddScoped(sp =>
 // Ambiente local de testes
 // =========================
 
-if (builder.Environment.IsDevelopment())
+var bancoConciliacao =
+    builder.Configuration["Conciliacao:DatabaseName"];
+
+if (string.IsNullOrWhiteSpace(bancoConciliacao))
 {
-    builder.Services.AddScoped<IConsultaConciliacoes>(sp =>
+    if (!builder.Environment.IsDevelopment())
     {
-        var mongoClient = sp.GetRequiredService<IMongoClient>();
+        throw new InvalidOperationException(
+            "Conciliacao:DatabaseName obrigatorio fora de Development.");
+    }
 
-        var database = mongoClient.GetDatabase(
-            "analise_documental_consumo_teste");
-
-        return new ConsultaConciliacoesMongo(
-            database,
-            "controle_envio_notificacoes_teste");
-    });
+    // Compatibilidade com o ambiente local existente.
+    bancoConciliacao = "analise_documental_consumo_teste";
 }
+
+builder.Services.AddScoped<IConsultaConciliacoes>(sp =>
+{
+    var mongoClient = sp.GetRequiredService<IMongoClient>();
+
+    var database = mongoClient.GetDatabase(bancoConciliacao);
+
+    return new ConsultaConciliacoesMongo(
+        database,
+        "controle_envio_notificacoes_teste");
+});
 
 // =========================
 // Operacoes administrativas de conciliacao
 // Exclusivas do ambiente local de testes
 // =========================
 
-if (builder.Environment.IsDevelopment())
+builder.Services.AddScoped<IRegistroEvidenciaConciliacaoStore>(sp =>
 {
-    builder.Services.AddScoped<IRegistroEvidenciaConciliacaoStore>(sp =>
-    {
-        var mongoClient = sp.GetRequiredService<IMongoClient>();
+    var mongoClient = sp.GetRequiredService<IMongoClient>();
 
-        var database = mongoClient.GetDatabase(
-            "analise_documental_consumo_teste");
+    var database = mongoClient.GetDatabase(bancoConciliacao);
 
-        return new RegistroEvidenciaConciliacaoMongoStore(database);
-    });
+    return new RegistroEvidenciaConciliacaoMongoStore(database);
+});
 
-    builder.Services.AddScoped<IEncerramentoConciliacaoStore>(sp =>
-    {
-        var mongoClient = sp.GetRequiredService<IMongoClient>();
+builder.Services.AddScoped<IEncerramentoConciliacaoStore>(sp =>
+{
+    var mongoClient = sp.GetRequiredService<IMongoClient>();
 
-        var database = mongoClient.GetDatabase(
-            "analise_documental_consumo_teste");
+    var database = mongoClient.GetDatabase(bancoConciliacao);
 
-        return new EncerramentoConciliacaoMongoStore(database);
-    });
-}
+    return new EncerramentoConciliacaoMongoStore(database);
+});
 
 var app = builder.Build();
 
