@@ -41,6 +41,9 @@ var region =
     builder.Configuration["Sqs:Region"]
     ?? throw new InvalidOperationException("Regiao SQS nao configurada.");
 
+var permitirAws =
+    builder.Configuration.GetValue<bool>(
+        "Notificacoes:Consumer:PermitirIntegracaoAws");
 if (!PoliticaExecucaoConsumer.Permite(
     builder.Environment.IsDevelopment(),
     databaseName,
@@ -50,7 +53,12 @@ if (!PoliticaExecucaoConsumer.Permite(
         "Notificacoes:Consumer:PermitirIntegracaoLocal"),
     builder.Configuration["Notificacoes:Email:Provedor"],
     builder.Configuration.GetValue<bool>(
-        "Notificacoes:Email:PermitirEnvioReal")))
+        "Notificacoes:Email:PermitirEnvioReal"),
+    permitirAws,
+    builder.Environment.IsProduction(),
+    region,
+    builder.Configuration["Sqs:AwsAccountId"],
+    builder.Configuration["Sqs:AwsQueueName"]))
 {
     throw new InvalidOperationException(
         "Configuracao do Consumer nao autorizada para este ambiente.");
@@ -70,13 +78,16 @@ builder.Services.AddScoped<
     AnaliseDocumentalRepository>();
 
 builder.Services.AddSingleton<IAmazonSQS>(
-    _ => new AmazonSQSClient(
-        new BasicAWSCredentials("local", "local"),
-        new AmazonSQSConfig
-        {
-            ServiceURL = sqsServiceUrl,
-            AuthenticationRegion = region
-        }));
+    _ => permitirAws
+        ? new AmazonSQSClient(
+            Amazon.RegionEndpoint.GetBySystemName(region))
+        : new AmazonSQSClient(
+            new BasicAWSCredentials("local", "local"),
+            new AmazonSQSConfig
+            {
+                ServiceURL = sqsServiceUrl,
+                AuthenticationRegion = region
+            }));
 
 var provedorEmail = builder.Configuration[
     "Notificacoes:Email:Provedor"]?.Trim() ?? "Simulado";

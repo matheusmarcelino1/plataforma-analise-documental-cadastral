@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace AnaliseDocumental.Notificacoes.Consumer;
 
 public static class PoliticaExecucaoConsumer
@@ -12,7 +14,12 @@ public static class PoliticaExecucaoConsumer
         string fila,
         bool permitirIntegracaoLocal,
         string? provedorEmail,
-        bool permitirEnvioReal)
+        bool permitirEnvioReal,
+        bool permitirAws = false,
+        bool producao = false,
+        string? regiaoAws = null,
+        string? contaAws = null,
+        string? nomeFilaAws = null)
     {
         var sqsLocal = endpointSqs == EndpointLocal;
 
@@ -43,9 +50,75 @@ public static class PoliticaExecucaoConsumer
                 StringComparison.OrdinalIgnoreCase) &&
             !permitirEnvioReal;
 
-        return modoTeste || modoIntegracao;
+        var modoAws =
+            producao &&
+            !desenvolvimento &&
+            permitirAws &&
+            !permitirIntegracaoLocal &&
+            banco == "analise_documental" &&
+            string.Equals(
+                provedorEmail?.Trim(),
+                "Simulado",
+                StringComparison.OrdinalIgnoreCase) &&
+            !permitirEnvioReal &&
+            FilaAwsValida(
+                endpointSqs,
+                fila,
+                regiaoAws,
+                contaAws,
+                nomeFilaAws);
+
+        return permitirAws
+            ? modoAws
+            : modoTeste || modoIntegracao;
     }
 
+    private static bool FilaAwsValida(
+        string endpoint,
+        string fila,
+        string? regiao,
+        string? conta,
+        string? nomeFila)
+    {
+        if (string.IsNullOrWhiteSpace(regiao) ||
+            string.IsNullOrWhiteSpace(conta) ||
+            string.IsNullOrWhiteSpace(nomeFila))
+        {
+            return false;
+        }
+
+        if (!Regex.IsMatch(
+                regiao,
+                @"^[a-z]{2}-[a-z]+-[0-9]+$",
+                RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(
+                conta,
+                @"^[0-9]{12}$",
+                RegexOptions.CultureInvariant) ||
+            nomeFila.Length > 80 ||
+            !Regex.IsMatch(
+                nomeFila,
+                @"^[A-Za-z0-9_-]+(?:\.fifo)?$",
+                RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        var endpointEsperado =
+            $"https://sqs.{regiao}.amazonaws.com";
+
+        var filaEsperada =
+            $"{endpointEsperado}/{conta}/{nomeFila}";
+
+        return string.Equals(
+                   endpoint,
+                   endpointEsperado,
+                   StringComparison.Ordinal) &&
+               string.Equals(
+                   fila,
+                   filaEsperada,
+                   StringComparison.Ordinal);
+    }
     private static bool FilaLocalValida(
         string valor,
         string nomeFila)
