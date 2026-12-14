@@ -22,7 +22,8 @@ public sealed class PoliticaExecucaoConsumerE2eTests
         string fila = Fila,
         bool autorizado = true,
         string provedor = "Simulado",
-        bool envioReal = false)
+        bool envioReal = false,
+        string? conexaoMongo = "mongodb://127.0.0.1:27017/?replicaSet=rs0")
     {
         return PoliticaExecucaoConsumerE2e.Permite(
             desenvolvimento,
@@ -31,7 +32,8 @@ public sealed class PoliticaExecucaoConsumerE2eTests
             fila,
             autorizado,
             provedor,
-            envioReal);
+            envioReal,
+            conexaoMongo);
     }
 
     [Fact]
@@ -128,5 +130,29 @@ public sealed class PoliticaExecucaoConsumerE2eTests
         Assert.False(Permite(
             fila: "http://usuario:senha@localhost:9324/000000000000/" +
                   "ad-e2e-notificacoes-f2e81102d8d5-dd863aa5"));
+    }
+
+    [Theory]
+    [InlineData("mongodb://mongo.exemplo.com:27017/?replicaSet=rs0")]
+    [InlineData("mongodb://127.0.0.1:27018/?replicaSet=rs0")]
+    [InlineData("mongodb://localhost:27017/?replicaSet=rs0")]
+    [InlineData("mongodb://127.0.0.1:27017/")]
+    [InlineData("mongodb://127.0.0.1:27017/?replicaSet=rs0&tls=true")]
+    [InlineData("mongodb://usuario:senha@127.0.0.1:27017/?replicaSet=rs0")]
+    [InlineData("mongodb+srv://cluster.exemplo.com/")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void MongoDiferenteDoAmbienteLocal_DeveBloquear(
+        string? conexao)
+    {
+        Assert.False(Permite(conexaoMongo: conexao));
+    }
+
+    [Fact]
+    public void MongoLocalExato_DevePermitir()
+    {
+        Assert.True(Permite(
+            conexaoMongo:
+                "mongodb://127.0.0.1:27017/?replicaSet=rs0"));
     }
 }

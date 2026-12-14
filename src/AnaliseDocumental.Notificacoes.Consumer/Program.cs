@@ -53,7 +53,8 @@ if (!PoliticaExecucaoConsumerE2e.Permite(
         "Notificacoes:Consumer:PermitirIntegracaoE2e"),
     builder.Configuration["Notificacoes:Email:Provedor"],
     builder.Configuration.GetValue<bool>(
-        "Notificacoes:Email:PermitirEnvioReal")) &&
+        "Notificacoes:Email:PermitirEnvioReal"),
+    mongoConnectionString) &&
     !PoliticaExecucaoConsumer.Permite(
     builder.Environment.IsDevelopment(),
     databaseName,

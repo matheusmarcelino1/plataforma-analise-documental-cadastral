@@ -16,8 +16,17 @@ public static class PoliticaExecucaoConsumerE2e
         string fila,
         bool permitirIntegracaoE2e,
         string? provedorEmail,
-        bool permitirEnvioReal)
+        bool permitirEnvioReal,
+        string? conexaoMongo)
     {
+        if (!string.Equals(
+            conexaoMongo,
+            "mongodb://127.0.0.1:27017/?replicaSet=rs0",
+            StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         if (!desenvolvimento ||
             !permitirIntegracaoE2e ||
             permitirEnvioReal ||
