@@ -44,7 +44,17 @@ var region =
 var permitirAws =
     builder.Configuration.GetValue<bool>(
         "Notificacoes:Consumer:PermitirIntegracaoAws");
-if (!PoliticaExecucaoConsumer.Permite(
+if (!PoliticaExecucaoConsumerE2e.Permite(
+    builder.Environment.IsDevelopment(),
+    databaseName,
+    sqsServiceUrl,
+    queueUrl,
+    builder.Configuration.GetValue<bool>(
+        "Notificacoes:Consumer:PermitirIntegracaoE2e"),
+    builder.Configuration["Notificacoes:Email:Provedor"],
+    builder.Configuration.GetValue<bool>(
+        "Notificacoes:Email:PermitirEnvioReal")) &&
+    !PoliticaExecucaoConsumer.Permite(
     builder.Environment.IsDevelopment(),
     databaseName,
     sqsServiceUrl,
