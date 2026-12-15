@@ -108,9 +108,21 @@ if (string.Equals(
     "Simulado",
     StringComparison.OrdinalIgnoreCase))
 {
-    builder.Services.AddSingleton<
-        IEmailNotificacaoSender,
-        EmailNotificacaoSimuladoSender>();
+    if (builder.Configuration.GetValue<int>("Notificacoes:Consumer:AtrasoEmailSimuladoE2eSegundos") != 0)
+    {
+        if (!EmailNotificacaoSimuladoAtrasoE2eSender.Permite(builder.Configuration, builder.Environment))
+            throw new InvalidOperationException("Atraso de email simulado E2E solicitado fora do ambiente permitido.");
+
+        builder.Services.AddSingleton<
+            IEmailNotificacaoSender,
+            EmailNotificacaoSimuladoAtrasoE2eSender>();
+    }
+    else
+    {
+        builder.Services.AddSingleton<
+            IEmailNotificacaoSender,
+            EmailNotificacaoSimuladoSender>();
+    }
 }
 else if (string.Equals(
     provedorEmail,

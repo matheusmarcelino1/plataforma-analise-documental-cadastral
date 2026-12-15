@@ -1,6 +1,8 @@
 ﻿using Amazon.SQS;
 using Amazon.SQS.Model;
+using AnaliseDocumental.Notificacoes.Consumer.Email;
 using AnaliseDocumental.Notificacoes.Consumer.Processamento;
+using Microsoft.Extensions.Hosting;
 
 namespace AnaliseDocumental.Notificacoes.Consumer;
 
@@ -10,12 +12,14 @@ public sealed class Worker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<Worker> _logger;
     private readonly string _queueUrl;
+    private readonly bool _renovarVisibilidadeE2e;
 
     public Worker(
         IAmazonSQS sqs,
         IServiceScopeFactory scopeFactory,
         IConfiguration configuration,
-        ILogger<Worker> logger)
+        ILogger<Worker> logger,
+        IHostEnvironment? ambiente = null)
     {
         _sqs = sqs;
         _scopeFactory = scopeFactory;
@@ -24,6 +28,24 @@ public sealed class Worker : BackgroundService
         _queueUrl = configuration["Sqs:QueueUrl"]
             ?? throw new InvalidOperationException(
                 "Fila SQS nao configurada.");
+
+        // Opt-in seguro: somente true explicito habilita a renovacao.
+        // Ausente, false ou invalido mantem a renovacao DESATIVADA.
+        // A guarda de ambiente E2E abaixo continua obrigatoria para true.
+        var configuracaoRenovacao = configuration[
+            "Notificacoes:Consumer:RenovarVisibilidadeE2e"];
+        _renovarVisibilidadeE2e =
+            bool.TryParse(configuracaoRenovacao, out var renovacaoHabilitada) &&
+            renovacaoHabilitada;
+
+        if (_renovarVisibilidadeE2e &&
+            (ambiente is null ||
+             !EmailNotificacaoSimuladoAtrasoE2eSender.Permite(
+                 configuration, ambiente)))
+        {
+            throw new InvalidOperationException(
+                "Renovacao de visibilidade permitida somente no E2E local com email simulado atrasado.");
+        }
     }
 
     protected override async Task ExecuteAsync(
@@ -150,9 +172,32 @@ public sealed class Worker : BackgroundService
         var processor = scope.ServiceProvider
             .GetRequiredService<NotificacaoConsumerProcessor>();
 
-        var resultado = await processor.ProcessarAsync(
-            mensagem.Body,
-            cancellationToken);
+        ResultadoProcessamentoNotificacao resultado;
+        if (_renovarVisibilidadeE2e)
+        {
+            // O prazo SQS e renovado enquanto o processor ainda trabalha.
+            // Falha de renovacao cancela o processor e impede DeleteMessage.
+            using var processamentoCts =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var tarefaRenovacao = RenovarVisibilidadeAteFimAsync(
+                mensagem, processamentoCts);
+            try
+            {
+                resultado = await processor.ProcessarAsync(
+                    mensagem.Body, processamentoCts.Token);
+            }
+            finally
+            {
+                processamentoCts.Cancel();
+                // Observa falhas do monitor antes de confirmar o SQS.
+                await tarefaRenovacao;
+            }
+        }
+        else
+        {
+            resultado = await processor.ProcessarAsync(
+                mensagem.Body, cancellationToken);
+        }
 
         if (resultado ==
             ResultadoProcessamentoNotificacao.EncerradaIndeterminada)
@@ -195,6 +240,52 @@ public sealed class Worker : BackgroundService
         _logger.LogInformation(
             "Mensagem SQS {MessageId} confirmada.",
             mensagem.MessageId);
+    }
+
+    private async Task RenovarVisibilidadeAteFimAsync(
+        Message mensagem,
+        CancellationTokenSource processamentoCts)
+    {
+        const int intervaloSegundos = 15;
+        const int visibilidadeSegundos = 30;
+        const int maximoRenovacoes = 16; // Limite de ~4 min, abaixo da reserva Mongo de 5 min.
+
+        var token = processamentoCts.Token;
+        try
+        {
+            for (var i = 0; i < maximoRenovacoes; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(intervaloSegundos), token);
+                await _sqs.ChangeMessageVisibilityAsync(
+                    new ChangeMessageVisibilityRequest
+                    {
+                        QueueUrl = _queueUrl,
+                        ReceiptHandle = mensagem.ReceiptHandle,
+                        VisibilityTimeout = visibilidadeSegundos
+                    },
+                    token);
+
+                _logger.LogInformation(
+                    "Visibilidade SQS renovada para a mensagem {MessageId}. Renovacao {Numero}/{Maximo}.",
+                    mensagem.MessageId, i + 1, maximoRenovacoes);
+            }
+
+            throw new TimeoutException(
+                "Limite E2E de renovacoes SQS atingido. Processamento requer avaliacao.");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Finalizacao normal ou cancelamento vinculado do processamento.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Falha na renovacao de visibilidade SQS para {MessageId}. Nao confirmar automaticamente.",
+                mensagem.MessageId);
+            // Um envio iniciado pode exigir conciliacao, nunca reenvio automatico.
+            processamentoCts.Cancel();
+            throw;
+        }
     }
 
     private IDisposable? CriarEscopoEvento(string? corpo)

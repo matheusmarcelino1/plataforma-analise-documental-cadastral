@@ -74,18 +74,26 @@ public static class PoliticaExecucaoConsumerE2e
 
         var id = bancoMatch.Groups[1].Value;
 
-        var prefixo =
+        var prefixoPadrao =
             "/000000000000/ad-e2e-notificacoes-" +
             id + "-";
+        var prefixoRegras =
+            "/000000000000/ad-e2e-regras-notificacoes-" +
+            id + "-";
 
-        if (!uri.AbsolutePath.StartsWith(
-            prefixo,
-            StringComparison.Ordinal))
+        var prefixoValido =
+            uri.AbsolutePath.StartsWith(prefixoPadrao, StringComparison.Ordinal)
+                ? prefixoPadrao
+                : uri.AbsolutePath.StartsWith(prefixoRegras, StringComparison.Ordinal)
+                    ? prefixoRegras
+                    : null;
+
+        if (prefixoValido is null)
         {
             return false;
         }
 
-        var sufixo = uri.AbsolutePath[prefixo.Length..];
+        var sufixo = uri.AbsolutePath[prefixoValido.Length..];
 
         return Regex.IsMatch(
             sufixo,

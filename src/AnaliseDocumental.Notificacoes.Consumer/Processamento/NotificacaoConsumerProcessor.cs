@@ -154,6 +154,11 @@ public sealed class NotificacaoConsumerProcessor
                 destinatario),
             cancellationToken);
 
+        // Se o provedor ignorou o cancelamento, nao confirmar o resultado.
+        // O envio pode ter sido aceito: manter EnvioIniciado para conciliacao;
+        // nunca liberar a reserva ou reenviar automaticamente.
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Este registro e a fonte principal do estado do envio.
         await _controle.ConfirmarEnvioAsync(
             evento.EventoId,
