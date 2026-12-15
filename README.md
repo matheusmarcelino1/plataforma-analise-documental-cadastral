@@ -1,258 +1,179 @@
-# Plataforma de Análise Documental Cadastral
+# Análise Documental — Plataforma de Validação Cadastral com IA
 
-Plataforma backend desenvolvida em .NET 10 para recebimento, armazenamento e análise assíncrona de documentos cadastrais utilizando OCR e inteligência artificial.
+**Status:** homologação funcional **local** aprovada (15/12/2026). Integrações em serviços **AWS reais não homologadas**.
 
-## Tecnologias
+Este projeto demonstra o processamento assíncrono de documentos cadastrais com **ASP.NET Core / .NET 10**, **MongoDB**, **Kafka**, **PaddleOCR** e **Ollama**, seguido da publicação e do processamento de notificações com APIs compatíveis com **S3** e **SQS** em ambiente local.
 
-- C# e ASP.NET Core
-- MongoDB
-- Apache Kafka
-- MinIO / Amazon S3
-- PaddleOCR
-- Ollama / Llama3
-- Amazon SQS / ElasticMQ
-- Amazon SES / simulador de e-mail
-- Docker Compose
-- xUnit e Moq
+A implementação está alinhada à frente de projeto paralelo do documento **Plano de Evolução Técnica e Profissional — Estagiário Backend**. O documento também contém metas profissionais e de certificação que não são verificáveis por testes de software.
 
-## Arquitetura
+## 1. Visão funcional
 
-1. A API recebe os dados cadastrais e o documento.
-2. O documento é armazenado no MinIO/S3.
-3. Os metadados são persistidos no MongoDB.
-4. Um evento é publicado no Kafka.
-5. O Worker consome o evento e executa OCR e análise com IA.
-6. O resultado é persistido no MongoDB.
-7. Um fluxo de Outbox publica notificações no SQS.
-8. O Consumer processa notificações com controle de idempotência.
-9. Falhas recorrentes podem ser encaminhadas à DLQ.
+1. A API recebe nome, CPF, e-mail e documento via `POST /api/analises-documentais` (`multipart/form-data`).
+2. O arquivo é armazenado por uma interface compatível com S3 (MinIO no E2E local), e os metadados/cadastro são persistidos no MongoDB.
+3. A API produz evento no Kafka.
+4. O Worker consome o evento, recupera o documento, executa OCR e análise de IA e persiste o resultado.
+5. A conclusão produz uma notificação persistida em **Outbox**; o publicador envia a mensagem a uma fila compatível com SQS (ElasticMQ no E2E local).
+6. O Consumer trata a mensagem, controla reservas e idempotência, registra o envio simulado e confirma a mensagem na fila.
+7. Erros de OCR após retentativas podem ser encaminhados à **DLQ do Kafka**.
 
-## Pré-requisitos
+> **Importante:** sucesso com MinIO, ElasticMQ e e-mail simulado não comprova funcionamento de AWS S3, SQS, SES ou IAM em uma conta real.
 
-- .NET SDK 10
-- Docker Desktop
-- MongoDB, Kafka, MinIO e ElasticMQ
-- PaddleOCR
-- Ollama com o modelo configurado
+Veja o detalhamento em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e as evidências em [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md).
 
-## Configuração
+## 2. Componentes
 
-Crie um arquivo `.env` a partir de `.env.example` e configure
-os valores locais. O exemplo inclui `MINIO_ROOT_PASSWORD`.
+| Projeto/serviço | Papel |
+|---|---|
+| `src/AnaliseDocumental.Api` | Receber e validar o cadastro/upload; persistir e publicar evento. |
+| `src/AnaliseDocumental.Domain` | Modelo de domínio e regras centrais. |
+| `src/AnaliseDocumental.Application` | Casos de uso e contratos de aplicação (incluindo separação de comandos/consultas). |
+| `src/AnaliseDocumental.Infrastructure` | Persistência e adaptadores de infraestrutura. |
+| `src/AnaliseDocumental.Worker` | Consumo Kafka, OCR, IA, persistência do resultado. |
+| `src/AnaliseDocumental.Notificacoes.Worker` | Publicação de registros Outbox para SQS. |
+| `src/AnaliseDocumental.Notificacoes.Consumer` | Consumo SQS, registro e confirmação de notificações. |
+| `services/ocr/app.py` | Serviço FastAPI/PaddleOCR. |
+| `tests/` | Testes unitários e smoke tests existentes. |
 
-Cada projeto executável possui seu próprio modelo de configuração:
+## 3. Pré-requisitos para demonstração local
 
-- `src/AnaliseDocumental.Api/appsettings.example.json`
-- `src/AnaliseDocumental.Worker/appsettings.example.json`
-- `src/AnaliseDocumental.Notificacoes.Worker/appsettings.example.json`
-- `src/AnaliseDocumental.Notificacoes.Consumer/appsettings.example.json`
+- Windows e PowerShell; SDK **.NET 10 compatível** (um SDK .NET 11 também compilou os projetos `net10.0` na homologação).
+- Docker Desktop/Engine e Compose.
+- Python e as dependências do serviço OCR já configuradas; na homologação foi utilizada a `.venv` em `services/ocr`.
+- Ollama com o modelo `llama3:8b` disponível localmente.
+- Acesso autorizado ao código e às configurações de desenvolvimento.
 
-Copie cada modelo para `appsettings.Development.json` na mesma
-pasta e revise as configurações conforme seu ambiente.
+### Endpoints observados na homologação
 
-Principais seções utilizadas:
+| Serviço | Endereço local |
+|---|---|
+| API (perfil local usual) | `http://localhost:5195` |
+| MongoDB | `127.0.0.1:27017` |
+| Kafka | `127.0.0.1:9092` |
+| MinIO S3 | `http://127.0.0.1:9000` |
+| OCR FastAPI | `http://127.0.0.1:8001` |
+| Ollama | `http://127.0.0.1:11434` |
+| ElasticMQ SQS | `http://127.0.0.1:9324` |
 
-| Projeto | Configurações |
-| --- | --- |
-| API | MongoDb, Storage, Kafka |
-| Worker documental | MongoDb, S3, Kafka, PaddleOcr, Ollama |
-| Worker de notificações | MongoDb, Sqs |
-| Consumer | MongoDb, Sqs, Notificacoes |
+A porta da API é configurável; o teste de homologação iniciou uma API isolada em porta dinâmica. **Não suponha que o `compose.yaml` sozinho suba todos os componentes**: o ambiente de homologação utilizou componentes locais adicionais e/ou um Compose complementar. Revise os arquivos Compose efetivos do seu checkout antes de iniciar serviços.
 
-Os exemplos contêm valores ilustrativos. É necessário validar
-endereços, nomes de filas, tópicos Kafka, buckets, credenciais
-locais e demais parâmetros antes da execução.
+## 4. Preparação e verificação do ambiente
 
-Não publique `.env`, credenciais ou documentos cadastrais.
+Execute no PowerShell a partir de `C:\Projetos\AnaliseDocumental-Publicacao` (ajuste o caminho se o clone estiver em outro local):
 
-## Infraestrutura
+```powershell
+$repo = 'C:\Projetos\AnaliseDocumental-Publicacao'
+Set-Location $repo
 
-O `compose.yaml` define cinco serviços:
+git status --short
+dotnet --info
+docker ps --format '{{.Names}}'
 
-- MongoDB: porta 27017.
-- Kafka: porta 9092.
-- MinIO: portas 9000 e 9001.
-- ElasticMQ (SQS local): porta 9324.
-- Kafka UI: interface para inspeção do Kafka.
+# Verificação dos endpoints sem publicar mensagens
+Test-NetConnection 127.0.0.1 -Port 27017
+Test-NetConnection 127.0.0.1 -Port 9092
+Test-NetConnection 127.0.0.1 -Port 9000
+Test-NetConnection 127.0.0.1 -Port 9324
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+```
 
-O ElasticMQ utiliza `infra/elasticmq.conf`, que define
-a fila principal, a fila isolada de testes e suas DLQs.
+Para o OCR, em um **terminal separado**, e apenas se não estiver rodando, use o ambiente virtual existente:
 
-### Instalação nova
+```powershell
+Set-Location 'C:\Projetos\AnaliseDocumental-Publicacao\services\ocr'
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
+```
 
-Em uma máquina sem containers anteriores do projeto, valide:
+Verificação em outro terminal:
 
-    docker compose -f compose.yaml config --quiet
+```powershell
+Invoke-RestMethod http://127.0.0.1:8001/health
+```
 
-Depois configure `.env` e inicie:
+O endpoint `/health` e a inicialização acima são compatíveis com a implementação `services/ocr/app.py` revisada na fonte anterior; confirme seu checkout atual caso o serviço tenha sido modificado.
 
-    docker compose -f compose.yaml up -d
+## 5. Configuração sem segredos no repositório
 
-Verifique os serviços:
+Antes de iniciar a API/Workers, confira as configurações efetivas do checkout. Os seguintes grupos e nomes de chave foram observados no código e nos E2Es:
 
-    docker compose -f compose.yaml ps
+| Componente | Grupos típicos de configuração |
+|---|---|
+| API | `MongoDb`, `Storage`, `Kafka`, autenticação JWT |
+| Worker documental | `MongoDb`, `S3`, `Kafka`, `PaddleOcr`, `Ollama` |
+| Publicador Outbox | `MongoDb`, `Sqs` |
+| Consumer | `MongoDb`, `Sqs`, `Notificacoes:Consumer`, `Notificacoes:Email` |
 
-Antes de executar o fluxo completo, confirme que os buckets
-do MinIO e os tópicos Kafka exigidos pelas aplicações existem.
+Para sobrepor configurações hierárquicas com variáveis de ambiente no .NET, use `__`, por exemplo `MongoDb__DatabaseName` e `PaddleOcr__BaseUrl`. **Não copie credenciais ou chaves reais para README, logs públicos ou Git.** Utilize mecanismos locais seguros de configuração e secrets para cada ambiente.
 
-### Ambiente de desenvolvimento já existente
+O Consumer E2E exige uma política restritiva: ambiente Development, endpoints de MongoDB e SQS locais e provedor de e-mail `Simulado`. Flags para envio real não devem ser habilitadas ao reproduzir os cenários locais. O atraso artificial e a renovação de visibilidade SQS estão protegidos por opt-in específico de teste E2E, não são funcionalidades de produção homologadas.
 
-O ambiente utilizado na validação foi criado pelo projeto
-Docker Compose `analisedocumental`, inicialmente na pasta
-`C:\Projetos\AnaliseDocumental`.
+## 6. Compilação e testes
 
-Não execute `docker compose up` indiscriminadamente em outra
-pasta enquanto esses containers estiverem ativos: nomes de
-containers e portas podem entrar em conflito.
+```powershell
+$repo = 'C:\Projetos\AnaliseDocumental-Publicacao'
+Set-Location $repo
 
-Também não utilize `docker compose down -v` no ambiente
-funcional, pois esse comando pode excluir volumes de dados.
+dotnet build .\src\AnaliseDocumental.Api\AnaliseDocumental.Api.csproj -c Release
+dotnet build .\src\AnaliseDocumental.Worker\AnaliseDocumental.Worker.csproj -c Release
+dotnet build .\src\AnaliseDocumental.Notificacoes.Worker\AnaliseDocumental.Notificacoes.Worker.csproj -c Release
+dotnet build .\src\AnaliseDocumental.Notificacoes.Consumer\AnaliseDocumental.Notificacoes.Consumer.csproj -c Release
 
-A integração do ElasticMQ ao Compose publicado foi validada
-estaticamente com `docker compose config`; ainda não foi
-executada uma instalação completa a partir de um clone limpo.
+foreach ($p in @(
+  'AnaliseDocumental.Domain.Tests',
+  'AnaliseDocumental.Application.Tests',
+  'AnaliseDocumental.Infrastructure.Tests',
+  'AnaliseDocumental.Notificacoes.Consumer.Tests'
+)) {
+  $csproj = Join-Path $repo "tests\$p\$p.csproj"
+  dotnet test $csproj --configuration Release
+  if ($LASTEXITCODE -ne 0) { throw "Falha nos testes: $p" }
+}
+```
 
-## Execução
+**Evidência coletada:** o Consumer teve **150 testes aprovados e 0 falhas** após a correção final, e os outros três projetos de testes acima terminaram sem código de erro reportado. Isso não implica que smoke tests individuais ou todas as integrações externas tenham sido homologados.
 
-### 1. Preparar OCR
+## 7. Cadastro documental — interface observada
 
-O OCR utiliza Python 3.13, FastAPI e PaddleOCR.
+- Método: `POST`
+- Rota: `/api/analises-documentais`
+- Corpo: `multipart/form-data`
+- Campos usados no E2E: `nomeCompleto`, `cpf`, `email`, `Arquivo` (upload de imagem fictícia).
+- Autenticação: token Bearer configurado no ambiente de desenvolvimento.
+- Retorno observado: HTTP **201** e identificador GUID da análise.
 
-Consulte `services/ocr/README.md` para instalar as dependências
-no ambiente virtual e verificar os pré-requisitos.
+Para reproduzir o fluxo integral, use apenas dados e documentos **fictícios**, com recursos locais exclusivos. Os scripts de homologação executados em 15/12/2026 criaram banco, tópicos, bucket e fila exclusivos por execução, registraram contexto e preservaram logs e recursos. A execução é deliberadamente **não idempotente**: não repita um mesmo script depois de uma falha sem inspecionar a auditoria e os recursos criados.
 
-Na pasta `services/ocr`, inicie:
+## 8. Resultado de negócio esperado
 
-    .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
+| Cenário | Evidência da execução local |
+|---|---|
+| Nome e CPF compatíveis | Análise concluída; ambos compatíveis. |
+| CPF diferente do cadastro | `CpfCompativel = false`. |
+| Nome diferente do cadastro | `NomeCompativel = false`. |
+| CPF ausente | `CpfCompativel = null`, informação ausente registrada. |
+| Imagem sem texto | Falha OCR, retentativas, DLQ Kafka e nenhuma Outbox de notificação. |
 
-Verifique:
+O documento sem texto foi tratado como **falha de processamento**. O teste **não** comprovou geração de `ResultadoAnalise.DocumentoLegivel = false` para esse cenário. Isso é uma decisão funcional a explicitar caso uma regra futura exija sempre retornar uma análise estruturada.
 
-    http://127.0.0.1:8001/health
+## 9. Diagnóstico e observabilidade
 
-O endpoint de processamento é `POST /ocr`, com arquivo enviado
-por `multipart/form-data` no campo `arquivo`.
+- Correlacione **`AnaliseId`** e **`EventoId`** entre API, Worker, MongoDB, Outbox e Consumer.
+- Inspecione status da análise, resultado OCR/IA, registros da Outbox, controles de envio, mensagens visíveis/invisíveis e DLQ.
+- Uma Outbox publicada **não** implica que a notificação foi consumida ou confirmada; são etapas distintas.
+- Em caso de envio externo com resultado incerto, preserve o estado e encaminhe à **conciliação**, em vez de reenviar automaticamente.
+- Nunca exponha conteúdo documental real, CPF completo, tokens, senhas ou credenciais nos artefatos de demonstração.
 
-### 2. Preparar Ollama
+## 10. Escopo, limites e segurança
 
-Instale e inicie o Ollama. O ambiente validado utilizou
-o modelo `llama3:8b`.
+A homologação confirma um **MVP funcional local**, não prontidão operacional para produção. Não foram comprovadas integração real com AWS S3, SQS, SES, políticas IAM, monitoramento em nuvem, testes de carga ou segurança ofensiva.
 
-Confirme que o modelo está disponível:
+Para eventual implantação real, é necessária uma etapa específica de provisionamento/autorizações, autenticação e gestão de segredos, observabilidade, idempotência, retry, tratamento de PII, retenção e testes com serviços reais. Essas tarefas **não devem ser inferidas como concluídas** a partir do E2E local.
 
-    ollama list
+## 11. Evidências e versão
 
-Caso ainda não esteja disponível, obtenha o modelo configurado
-para o Worker e verifique o endereço da API local do Ollama.
+- Referência do código consolidado: commit `5191a3c` (`feat(notificacoes): reforca resiliencia e validacao E2E do consumer`).
+- Branch após o commit: `master`; `git status --short` vazio na execução informada.
+- E2E principal: `FECHAMENTO_E2E_INTEGRADO_APROVADO` (`5ee70ca77164`).
+- E2E regras + retomada: `FECHAMENTO_REGRAS_DOCUMENTAIS_RECUPERADO_OK` (`c67e4952b2f2`).
+- Documentos de apoio: [docs/ARQUITETURA.md](docs/ARQUITETURA.md), [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md).
 
-### 3. Preparar aplicações .NET
-
-Utilize .NET SDK 10 e configure os arquivos
-`appsettings.Development.json`.
-
-Ajuste o Worker documental para acessar o OCR e o Ollama.
-
-Garanta que API, Workers e Consumer utilizem os mesmos
-recursos locais previstos para a integração.
-
-### 4. Iniciar aplicações
-
-Em terminais separados, a partir da raiz do repositório:
-
-    dotnet run --project ./src/AnaliseDocumental.Api
-
-    dotnet run --project ./src/AnaliseDocumental.Worker
-
-    dotnet run --project ./src/AnaliseDocumental.Notificacoes.Worker
-
-O Consumer possui uma política de segurança para impedir
-execução em ambientes não autorizados.
-
-Para a integração local validada, devem ser utilizados
-o ambiente Development, o banco `analise_documental`,
-o ElasticMQ em `http://127.0.0.1:9324` e a fila:
-
-    http://127.0.0.1:9324/000000000000/analise-documental-notificacoes
-
-Também são necessários:
-
-    Notificacoes:Consumer:PermitirIntegracaoLocal = true
-    Notificacoes:Email:Provedor = Simulado
-    Notificacoes:Email:PermitirEnvioReal = false
-
-Esses valores devem ser configurados no ambiente do processo
-ou no arquivo de configuração local correspondente.
-
-Use credenciais fictícias para o emulador SQS local; não
-utilize credenciais AWS reais para o teste de integração.
-
-Com essas configurações verificadas, inicie:
-
-    dotnet run --project ./src/AnaliseDocumental.Notificacoes.Consumer
-
-O modo de testes isolado utiliza outro banco e outra fila.
-Consulte a política de execução para suas restrições completas.
-
-### 5. Teste integrado
-
-A API recebe dados cadastrais e um documento, que percorre
-o fluxo Kafka, OCR, IA, MongoDB, Outbox e SQS.
-
-A validação local com envio simulado está documentada em:
-
-`docs/operacao/validacao-e2e-local.md`
-
-## Testes
-
-Para executar os testes automatizados:
-
-    dotnet test ./AnaliseDocumental.slnx
-
-Última execução completa validada em 11/12/2026:
-
-- Domain: 23 testes aprovados.
-- Application: 13 testes aprovados.
-- Infrastructure: 10 testes aprovados.
-- Consumer de notificações: 58 testes aprovados.
-
-**Total: 104 testes aprovados, sem falhas ou testes ignorados.**
-
-Essa validação cobre os testes automatizados da solução,
-não substituindo testes de infraestrutura e homologação.
-
-## Resiliência
-
-O projeto contempla Outbox, idempotência, retry, DLQ, conciliação de envios incertos e logs com identificadores de correlação.
-
-O envio real pelo Amazon SES permanece desabilitado por padrão.
-
-## Documentação
-
-- `docs/arquitetura-tecnica.md` — arquitetura da plataforma.
-- `docs/operacao/investigacao-dlq.md` — investigação de falhas e DLQ.
-- `docs/operacao/validacao-e2e-local.md` — evidência do teste integrado.
-- `docs/operacao/validacao-clone-limpo.md` — validação do clone, build, testes e limitações.
-- `docs/aws/iam-ses-envio.template.json` — modelo de política IAM.
-- `services/ocr/README.md` — instalação, execução e validação do OCR.
-- `services/ocr/requirements.txt` — dependências principais do OCR.
-
-## Observações
-
-O fluxo ponta a ponta foi validado em ambiente local,
-utilizando ElasticMQ e envio de e-mail simulado.
-
-O OCR também foi instalado e testado em um ambiente virtual
-Python novo dentro do repositório publicado.
-
-Entretanto, os modelos do PaddleOCR foram carregados do cache
-global existente no computador.
-
-Ainda permanecem pendentes:
-
-- Validar a instalação integral em um clone limpo.
-- Validar a obtenção dos modelos OCR sem cache anterior.
-- Verificar os procedimentos de provisionamento de buckets
-  e tópicos em um ambiente novo.
-- Validar a infraestrutura e as permissões AWS reais.
-- Revisar versões de imagens Docker que utilizam `latest`.
-
-**Este projeto não representa uma implantação pronta para produção.**
+> Documentação gerada para o estado homologado em **15/12/2026**. Antes de integrar estes arquivos, revise os caminhos/configurações no checkout atual e não substitua documentação existente sem comparação.
