@@ -44,32 +44,28 @@ var region =
 var permitirAws =
     builder.Configuration.GetValue<bool>(
         "Notificacoes:Consumer:PermitirIntegracaoAws");
-if (!PoliticaExecucaoConsumerE2e.Permite(
-    builder.Environment.IsDevelopment(),
-    databaseName,
-    sqsServiceUrl,
-    queueUrl,
-    builder.Configuration.GetValue<bool>(
-        "Notificacoes:Consumer:PermitirIntegracaoE2e"),
-    builder.Configuration["Notificacoes:Email:Provedor"],
-    builder.Configuration.GetValue<bool>(
-        "Notificacoes:Email:PermitirEnvioReal"),
-    mongoConnectionString) &&
-    !PoliticaExecucaoConsumer.Permite(
-    builder.Environment.IsDevelopment(),
-    databaseName,
-    sqsServiceUrl,
-    queueUrl,
-    builder.Configuration.GetValue<bool>(
+var permitirHomologacaoAws = builder.Configuration.GetValue<bool>(
+    "Notificacoes:Consumer:PermitirHomologacaoAws");
+
+if (!PoliticaExecucaoConsumerAmbiente.Permite(
+    desenvolvimento: builder.Environment.IsDevelopment(),
+    producao: builder.Environment.IsProduction(),
+    banco: databaseName,
+    endpointSqs: sqsServiceUrl,
+    fila: queueUrl,
+    permitirIntegracaoLocal: builder.Configuration.GetValue<bool>(
         "Notificacoes:Consumer:PermitirIntegracaoLocal"),
-    builder.Configuration["Notificacoes:Email:Provedor"],
-    builder.Configuration.GetValue<bool>(
+    permitirIntegracaoE2e: builder.Configuration.GetValue<bool>(
+        "Notificacoes:Consumer:PermitirIntegracaoE2e"),
+    provedorEmail: builder.Configuration["Notificacoes:Email:Provedor"],
+    permitirEnvioReal: builder.Configuration.GetValue<bool>(
         "Notificacoes:Email:PermitirEnvioReal"),
-    permitirAws,
-    builder.Environment.IsProduction(),
-    region,
-    builder.Configuration["Sqs:AwsAccountId"],
-    builder.Configuration["Sqs:AwsQueueName"]))
+    conexaoMongo: mongoConnectionString,
+    permitirAws: permitirAws,
+    permitirHomologacaoAws: permitirHomologacaoAws,
+    regiaoAws: region,
+    contaAws: builder.Configuration["Sqs:AwsAccountId"],
+    nomeFilaAws: builder.Configuration["Sqs:AwsQueueName"]))
 {
     throw new InvalidOperationException(
         "Configuracao do Consumer nao autorizada para este ambiente.");
@@ -91,7 +87,13 @@ builder.Services.AddScoped<
 builder.Services.AddSingleton<IAmazonSQS>(
     _ => permitirAws
         ? new AmazonSQSClient(
-            Amazon.RegionEndpoint.GetBySystemName(region))
+            global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ResolverSqs(region, queueUrl),
+            new AmazonSQSConfig
+            {
+                RegionEndpoint =
+                    Amazon.RegionEndpoint.GetBySystemName(region),
+                IgnoreConfiguredEndpointUrls = true
+            })
         : new AmazonSQSClient(
             new BasicAWSCredentials("local", "local"),
             new AmazonSQSConfig
@@ -153,8 +155,10 @@ else if (string.Equals(
 
     builder.Services.AddSingleton<IAmazonSimpleEmailServiceV2>(
         _ => new AmazonSimpleEmailServiceV2Client(
+            global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ResolverSes(regiaoSes, remetente),
             new AmazonSimpleEmailServiceV2Config
             {
+                IgnoreConfiguredEndpointUrls = true,
                 RegionEndpoint =
                     Amazon.RegionEndpoint.GetBySystemName(regiaoSes),
 
@@ -162,9 +166,13 @@ else if (string.Equals(
                 MaxErrorRetry = 0
             }));
 
-    builder.Services.AddSingleton<
-        IEmailNotificacaoSender,
-        EmailNotificacaoSesSender>();
+    builder.Services.AddSingleton<IEmailNotificacaoSender>(
+        sp => new EmailNotificacaoSesSender(
+            sp.GetRequiredService<IAmazonSimpleEmailServiceV2>(),
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<ILogger<EmailNotificacaoSesSender>>(),
+            Environment.GetEnvironmentVariable(
+                "AD_AWS_PERSONAL_SES_EMAIL")));
 }
 else
 {

@@ -10,15 +10,18 @@ public sealed class EmailNotificacaoSesSender : IEmailNotificacaoSender
     private readonly IAmazonSimpleEmailServiceV2 _ses;
     private readonly IConfiguration _configuration;
     private readonly ILogger<EmailNotificacaoSesSender> _logger;
+    private readonly string? _enderecoAutorizado;
 
     public EmailNotificacaoSesSender(
         IAmazonSimpleEmailServiceV2 ses,
         IConfiguration configuration,
-        ILogger<EmailNotificacaoSesSender> logger)
+        ILogger<EmailNotificacaoSesSender> logger,
+        string? enderecoAutorizado)
     {
         _ses = ses;
         _configuration = configuration;
         _logger = logger;
+        _enderecoAutorizado = enderecoAutorizado;
     }
 
     public async Task<string?> EnviarAsync(
@@ -45,6 +48,18 @@ public sealed class EmailNotificacaoSesSender : IEmailNotificacaoSender
             throw new InvalidOperationException(
                 "Remetente do Amazon SES nao configurado.");
         }
+
+        var enderecoAutorizado = _enderecoAutorizado;
+
+        global::AnaliseDocumental.Infrastructure.Seguranca
+            .CredenciaisAwsHomologacao.ValidarEnderecoSes(
+                remetente,
+                enderecoAutorizado);
+
+        global::AnaliseDocumental.Infrastructure.Seguranca
+            .CredenciaisAwsHomologacao.ValidarDestinatarioSes(
+                solicitacao.Destinatario,
+                enderecoAutorizado);
 
         var requisicao = new SendEmailRequest
         {

@@ -22,7 +22,7 @@ public sealed class EmailNotificacaoSesSenderTests
 
     private static EmailNotificacaoSesSender CriarSender(
         IAmazonSimpleEmailServiceV2 cliente,
-        string? remetente = "remetente@example.com")
+        string? remetente = "destinatario@example.com")
     {
         var configuracao = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -35,7 +35,8 @@ public sealed class EmailNotificacaoSesSenderTests
         return new EmailNotificacaoSesSender(
             cliente,
             configuracao,
-            NullLogger<EmailNotificacaoSesSender>.Instance);
+            NullLogger<EmailNotificacaoSesSender>.Instance,
+            "destinatario@example.com");
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class EmailNotificacaoSesSenderTests
         Assert.NotNull(requisicaoCapturada);
 
         Assert.Equal(
-            "remetente@example.com",
+            "destinatario@example.com",
             requisicaoCapturada.FromEmailAddress);
 
         Assert.Equal(

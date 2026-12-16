@@ -8,13 +8,26 @@ public sealed class S3ArquivoStorage : IArquivoStorage
 {
     private readonly IAmazonS3 _s3;
     private readonly string _bucketName;
+    private readonly string? _expectedBucketOwner;
 
     public S3ArquivoStorage(
         IAmazonS3 s3,
-        string bucketName)
+        string bucketName,
+        string? expectedBucketOwner = null)
     {
         _s3 = s3;
         _bucketName = bucketName;
+
+        if (expectedBucketOwner is not null &&
+            (expectedBucketOwner.Length != 12 ||
+             expectedBucketOwner.Any(c => c < '0' || c > '9')))
+        {
+            throw new ArgumentException(
+                "Proprietario S3 invalido.",
+                nameof(expectedBucketOwner));
+        }
+
+        _expectedBucketOwner = expectedBucketOwner;
     }
 
     public async Task<string> SalvarAsync(
@@ -32,6 +45,7 @@ public sealed class S3ArquivoStorage : IArquivoStorage
         var request = new PutObjectRequest
         {
             BucketName = _bucketName,
+            ExpectedBucketOwner = _expectedBucketOwner,
             Key = chaveStorage,
             InputStream = arquivo,
             ContentType = contentType
@@ -51,6 +65,7 @@ public sealed class S3ArquivoStorage : IArquivoStorage
         var request = new GetObjectRequest
         {
             BucketName = _bucketName,
+            ExpectedBucketOwner = _expectedBucketOwner,
             Key = chaveStorage
         };
 

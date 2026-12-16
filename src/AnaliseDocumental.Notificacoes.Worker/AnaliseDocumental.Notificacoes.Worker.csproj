@@ -8,10 +8,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AWSSDK.Signin" Version="4.1.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AnaliseDocumental.Infrastructure\AnaliseDocumental.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.SSO" Version="4.1.0.5" />
+    <PackageReference Include="AWSSDK.SSOOIDC" Version="4.1.0.5" />
   </ItemGroup>
 </Project>

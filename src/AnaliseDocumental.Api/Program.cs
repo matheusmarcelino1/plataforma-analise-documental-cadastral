@@ -137,52 +137,62 @@ builder.Services.AddScoped<
 // S3 / MinIO
 // =========================
 
-var storageServiceUrl =
-    builder.Configuration["Storage:ServiceUrl"]
-    ?? throw new InvalidOperationException(
-        "Storage:ServiceUrl nÃ£o configurado.");
+var storageProvider = builder.Configuration["Storage:Provider"] ?? "Minio";
+if (!string.Equals(storageProvider, "Minio", StringComparison.OrdinalIgnoreCase) &&
+    !string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Storage:Provider deve ser Minio ou Aws.");
+}
 
-var storageAccessKey =
-    builder.Configuration["Storage:AccessKey"]
-    ?? throw new InvalidOperationException(
-        "Storage:AccessKey nÃ£o configurado.");
+var storageBucketName = builder.Configuration["Storage:BucketName"]
+    ?? throw new InvalidOperationException("Storage:BucketName nao configurado.");
 
-var storageSecretKey =
-    builder.Configuration["Storage:SecretKey"]
-    ?? throw new InvalidOperationException(
-        "Storage:SecretKey nÃ£o configurado.");
-
-var storageBucketName =
-    builder.Configuration["Storage:BucketName"]
-    ?? throw new InvalidOperationException(
-        "Storage:BucketName nÃ£o configurado.");
-
+var storageRegion = builder.Configuration["Storage:Region"];
+if (string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase) &&
+    string.IsNullOrWhiteSpace(storageRegion))
+{
+    throw new InvalidOperationException("Storage:Region e obrigatoria no modo Aws.");
+}
 builder.Services.AddSingleton<IAmazonS3>(_ =>
 {
-    var credentials =
-        new BasicAWSCredentials(
-            storageAccessKey,
-            storageSecretKey);
-
-    var config = new AmazonS3Config
+    if (string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase))
     {
-        ServiceURL = storageServiceUrl,
-        ForcePathStyle = true
-    };
+        // Credenciais pessoais temporarias validadas pelo STS.
+        return new AmazonS3Client(
+            global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ResolverS3(storageRegion!, storageBucketName),
+            new AmazonS3Config
+            {
+                RegionEndpoint =
+                    Amazon.RegionEndpoint.GetBySystemName(storageRegion!),
+                IgnoreConfiguredEndpointUrls = true
+            });
+    }
+
+    var url = builder.Configuration["Storage:ServiceUrl"]
+        ?? throw new InvalidOperationException("Storage:ServiceUrl nao configurado no modo Minio.");
+    var accessKey = builder.Configuration["Storage:AccessKey"]
+        ?? throw new InvalidOperationException("Storage:AccessKey nao configurado no modo Minio.");
+    var secretKey = builder.Configuration["Storage:SecretKey"]
+        ?? throw new InvalidOperationException("Storage:SecretKey nao configurado no modo Minio.");
 
     return new AmazonS3Client(
-        credentials,
-        config);
+        new BasicAWSCredentials(accessKey, secretKey),
+        new AmazonS3Config { ServiceURL = url, ForcePathStyle = true });
 });
-
 builder.Services.AddSingleton<IArquivoStorage>(sp =>
 {
     var s3 =
         sp.GetRequiredService<IAmazonS3>();
 
     return new S3ArquivoStorage(
-        s3,
-        storageBucketName);
+            s3,
+            storageBucketName,
+            string.Equals(
+                storageProvider,
+                "Aws",
+                StringComparison.OrdinalIgnoreCase)
+                ? global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ObterContaEsperada()
+                : null);
 });
 
 

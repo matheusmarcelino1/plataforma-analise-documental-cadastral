@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageReference Include="AWSSDK.SecurityToken" Version="4.1.0" />
     <PackageReference Include="AWSSDK.SimpleEmail" Version="4.1.0.3" />
     <PackageReference Include="AWSSDK.SQS" Version="4.1.0.3" />
     <PackageReference Include="AWSSDK.Textract" Version="4.1.0.2" />

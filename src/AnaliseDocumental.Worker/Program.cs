@@ -61,30 +61,22 @@ var mongoDatabaseName =
 // MinIO / S3
 // ======================================================
 
-var storageServiceUrl =
-    builder.Configuration["S3:ServiceUrl"]
-    ?? throw new InvalidOperationException(
-        "S3:ServiceUrl não configurado.");
+var storageProvider = builder.Configuration["S3:Provider"] ?? "Minio";
+if (!string.Equals(storageProvider, "Minio", StringComparison.OrdinalIgnoreCase) &&
+    !string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("S3:Provider deve ser Minio ou Aws.");
+}
 
-var storageAccessKey =
-    builder.Configuration["S3:AccessKey"]
-    ?? throw new InvalidOperationException(
-        "S3:AccessKey não configurado.");
+var storageBucketName = builder.Configuration["S3:BucketName"]
+    ?? throw new InvalidOperationException("S3:BucketName nao configurado.");
 
-var storageSecretKey =
-    builder.Configuration["S3:SecretKey"]
-    ?? throw new InvalidOperationException(
-        "S3:SecretKey não configurado.");
-
-var storageBucketName =
-    builder.Configuration["S3:BucketName"]
-    ?? throw new InvalidOperationException(
-        "S3:BucketName não configurado.");
-
-// ======================================================
-// Kafka
-// ======================================================
-
+var storageRegion = builder.Configuration["S3:Region"];
+if (string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase) &&
+    string.IsNullOrWhiteSpace(storageRegion))
+{
+    throw new InvalidOperationException("S3:Region e obrigatoria no modo Aws.");
+}
 var kafkaBootstrapServers =
     builder.Configuration["Kafka:BootstrapServers"]
     ?? throw new InvalidOperationException(
@@ -137,21 +129,32 @@ builder.Services.AddScoped<
 // MinIO / S3
 // ======================================================
 
-builder.Services.AddSingleton<IAmazonS3>(
-    _ =>
+builder.Services.AddSingleton<IAmazonS3>(_ =>
+{
+    if (string.Equals(storageProvider, "Aws", StringComparison.OrdinalIgnoreCase))
     {
-        var credentials = new BasicAWSCredentials(
-            storageAccessKey, storageSecretKey);
+        // Credenciais pessoais temporarias validadas pelo STS.
+        return new AmazonS3Client(
+            global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ResolverS3(storageRegion!, storageBucketName),
+            new AmazonS3Config
+            {
+                RegionEndpoint =
+                    Amazon.RegionEndpoint.GetBySystemName(storageRegion!),
+                IgnoreConfiguredEndpointUrls = true
+            });
+    }
 
-        var config = new AmazonS3Config
-        {
-            ServiceURL = storageServiceUrl,
-            ForcePathStyle = true
-        };
+    var url = builder.Configuration["S3:ServiceUrl"]
+        ?? throw new InvalidOperationException("S3:ServiceUrl nao configurado no modo Minio.");
+    var accessKey = builder.Configuration["S3:AccessKey"]
+        ?? throw new InvalidOperationException("S3:AccessKey nao configurado no modo Minio.");
+    var secretKey = builder.Configuration["S3:SecretKey"]
+        ?? throw new InvalidOperationException("S3:SecretKey nao configurado no modo Minio.");
 
-        return new AmazonS3Client(credentials, config);
-    });
-
+    return new AmazonS3Client(
+        new BasicAWSCredentials(accessKey, secretKey),
+        new AmazonS3Config { ServiceURL = url, ForcePathStyle = true });
+});
 builder.Services.AddScoped<IArquivoStorage>(
     serviceProvider =>
     {
@@ -159,7 +162,14 @@ builder.Services.AddScoped<IArquivoStorage>(
             .GetRequiredService<IAmazonS3>();
 
         return new S3ArquivoStorage(
-            amazonS3, storageBucketName);
+            amazonS3,
+            storageBucketName,
+            string.Equals(
+                storageProvider,
+                "Aws",
+                StringComparison.OrdinalIgnoreCase)
+                ? global::AnaliseDocumental.Infrastructure.Seguranca.CredenciaisAwsHomologacao.ObterContaEsperada()
+                : null);
     });
 
 // ======================================================

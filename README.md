@@ -177,3 +177,27 @@ Para eventual implantação real, é necessária uma etapa específica de provis
 - Documentos de apoio: [docs/ARQUITETURA.md](docs/ARQUITETURA.md), [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md).
 
 > Documentação gerada para o estado homologado em **15/12/2026**. Antes de integrar estes arquivos, revise os caminhos/configurações no checkout atual e não substitua documentação existente sem comparação.
+
+
+## Homologação e validação técnica
+
+Os resultados consolidados dos testes, as decisões
+arquiteturais, os controles de segurança e as limitações
+da solução estão disponíveis no
+[Relatório Final de Homologação](docs/HOMOLOGACAO-FINAL.md).
+
+Resumo das validações:
+
+- 259 testes de regressão selecionados aprovados.
+- Pipeline de análise documental homologado de ponta
+  a ponta no ambiente local.
+- Integração isolada do adaptador C# com Amazon SES
+  validada quanto à aceitação do envio.
+- Equivalência dos 20 arquivos de implementação
+  homologados comprovada.
+- Templates de configuração sanitizados.
+
+A homologação funcional não representa aprovação
+para operação em produção. As integrações AWS
+completas e as ressalvas de segurança permanecem
+documentadas no relatório.
